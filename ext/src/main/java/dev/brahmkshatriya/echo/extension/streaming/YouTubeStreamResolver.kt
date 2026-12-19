@@ -46,8 +46,7 @@ class YouTubeStreamResolver(
 
         // InnerTube with a client YouTube does not gate (visionOS, then Android VR). This is the
         // path that avoids the 400 "Precondition check failed" and the dead Piped instance.
-        val innerTubeResult =
-            runCatching { visionOsEndpoint.getSources(videoId, preferVideos, maxVideoQuality) }
+        val innerTubeResult = visionOsEndpoint.getSources(videoId, preferVideos, maxVideoQuality)
         innerTubeResult.getOrNull()?.let { media ->
             println("Resolved streaming URLs with InnerTube (visionOS/Android VR)")
             return media
