@@ -145,6 +145,27 @@ class VisionOsStreamsEndpoint(
                 }
 
             if (sources.isNotEmpty()) {
+                val probe = attempt.audioFormats.firstOrNull()
+                if (probe != null) {
+                    val url = probe.url
+                    val hasPot = url.contains("pot=")
+                    val hasN = url.contains("&n=") || url.contains("?n=")
+                    val host = url.substringAfter("://").substringBefore("/")
+                    val code =
+                        runCatching {
+                            val head =
+                                Request.Builder()
+                                    .url(url)
+                                    .header("User-Agent", identity.userAgent)
+                                    .header("Range", "bytes=0-1023")
+                                    .build()
+                            client.newCall(head).execute().use { it.code }
+                        }.getOrDefault(-1)
+                    println(
+                        "VisionOs DIAG client=${identity.name} host=$host pot=$hasPot nSig=$hasN " +
+                            "mime=${probe.mimeType} kbps=${probe.bitrateKbps} fetch=$code",
+                    )
+                }
                 println("VisionOs: resolved ${sources.size} sources as ${identity.name}")
                 return@withContext Result.success(Streamable.Media.Server(sources, merged = false))
             }
