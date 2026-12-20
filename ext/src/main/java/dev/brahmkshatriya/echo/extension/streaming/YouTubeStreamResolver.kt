@@ -49,15 +49,6 @@ class YouTubeStreamResolver(
     private suspend fun resolveStreamableInternal(videoId: String, preferVideos: Boolean): Streamable.Media {
         val errorReasons = mutableListOf<String>()
 
-        // InnerTube with a client YouTube does not gate (visionOS, then Android VR). This is the
-        // path that avoids the 400 "Precondition check failed" and the dead Piped instance.
-        val innerTubeResult = visionOsEndpoint.getSources(videoId, preferVideos, maxVideoQuality)
-        innerTubeResult.getOrNull()?.let { media ->
-            println("Resolved streaming URLs with InnerTube (visionOS/Android VR)")
-            return media
-        }
-        innerTubeResult.exceptionOrNull()?.let { errorReasons.add("InnerTube: ${it.message}") }
-
         //RealNewPipe
         println("RealNewPipe extractor for video ID: $videoId, preferVideos: $preferVideos")
         val realNewPipeResult = tryRealNewPipeExtractor(videoId, preferVideos)
@@ -68,6 +59,15 @@ class YouTubeStreamResolver(
             errorReasons.add("RealNewPipe: ${realNewPipeResult.reason}")
         }
         
+        // InnerTube with an ungated client. NewPipe runs first because it deciphers the signature
+        // and n itself; an undeciphered n is served throttled, which stalls playback.
+        val innerTubeResult = visionOsEndpoint.getSources(videoId, preferVideos, maxVideoQuality)
+        innerTubeResult.getOrNull()?.let { media ->
+            println("Resolved streaming URLs with InnerTube (visionOS/Android VR)")
+            return media
+        }
+        innerTubeResult.exceptionOrNull()?.let { errorReasons.add("InnerTube: ${it.message}") }
+
         //MultipleVideoFormatsEndpoint
         println("RealNewPipe failed, trying YtmKt MultipleVideoFormatsEndpoint for video ID: $videoId")
         val ytmKtResult = tryYtmKtEndpoint(videoId, preferVideos)
