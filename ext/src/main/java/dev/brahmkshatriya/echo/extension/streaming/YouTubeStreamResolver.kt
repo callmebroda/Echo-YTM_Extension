@@ -17,7 +17,12 @@ class YouTubeStreamResolver(
     private fun getRealNewPipe() = RealNewPipeVideoFormatsEndpoint()
     
     private val visionOsEndpoint by lazy {
-        dev.brahmkshatriya.echo.extension.VisionOsStreamsEndpoint()
+        // The signed-in cookie/authorization, when the user has logged in. An authenticated
+        // player request is what gets past "confirm you're not a bot".
+        dev.brahmkshatriya.echo.extension.VisionOsStreamsEndpoint(
+            authCookie = { api.userAuthState?.cookie },
+            authHeader = { api.userAuthState?.authorization },
+        )
     }
 
     private val ytmKtEndpoint by lazy {

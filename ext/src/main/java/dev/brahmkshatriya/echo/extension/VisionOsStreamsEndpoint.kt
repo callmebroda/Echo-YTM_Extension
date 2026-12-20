@@ -27,7 +27,11 @@ import java.util.concurrent.TimeUnit
  * innertubex ranks first in its PlaybackClientCatalog. The values below are copied from those
  * projects rather than invented.
  */
-class VisionOsStreamsEndpoint {
+class VisionOsStreamsEndpoint(
+    /** Null when the user has not signed in; the call is then anonymous. */
+    private val authCookie: (() -> String?)? = null,
+    private val authHeader: (() -> String?)? = null,
+) {
 
     companion object {
         private const val PLAYER_URL =
@@ -201,6 +205,11 @@ class VisionOsStreamsEndpoint {
                 .header("X-Youtube-Client-Name", identity.id)
                 .header("X-Youtube-Client-Version", identity.version)
                 .apply { visitorId()?.let { header("X-Goog-Visitor-Id", it) } }
+                .apply {
+                    // Signed-in session, when there is one.
+                    authCookie?.invoke()?.takeIf { it.isNotBlank() }?.let { header("Cookie", it) }
+                    authHeader?.invoke()?.takeIf { it.isNotBlank() }?.let { header("Authorization", it) }
+                }
                 .header("Origin", "https://music.youtube.com")
                 .header("Referer", "https://music.youtube.com/")
                 .build()
