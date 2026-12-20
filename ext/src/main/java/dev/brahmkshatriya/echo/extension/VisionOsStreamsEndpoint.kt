@@ -207,6 +207,25 @@ class VisionOsStreamsEndpoint(
                 }
 
             if (sources.isNotEmpty()) {
+                sources.firstOrNull()?.let { first ->
+                    val url = (first.request as? NetworkRequest)?.url
+                    if (url != null) {
+                        Thread {
+                            runCatching {
+                                Request.Builder()
+                                    .url(url)
+                                    .header("User-Agent", identity.userAgent)
+                                    .header("Accept-Encoding", "identity")
+                                    .header("Range", "bytes=0-65535")
+                                    .build()
+                                    .let { req -> client.newCall(req).execute().use { it.body?.bytes() } }
+                            }
+                        }.apply { isDaemon = true }.start()
+                    }
+                }
+            }
+
+            if (sources.isNotEmpty()) {
                 val probe = attempt.audioFormats.firstOrNull()
                 if (probe != null) {
                     val url = probe.url
