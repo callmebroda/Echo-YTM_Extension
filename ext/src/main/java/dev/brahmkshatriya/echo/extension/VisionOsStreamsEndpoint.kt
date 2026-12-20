@@ -78,9 +78,20 @@ class VisionOsStreamsEndpoint(
         )
 
         private val identities = listOf(
-            ClientIdentity(VISIONOS_NAME, VISIONOS_ID, VISIONOS_VERSION, VISIONOS_DEVICE, VISIONOS_OS_VERSION, VISIONOS_USER_AGENT),
             ClientIdentity(VR_NAME, VR_ID, VR_VERSION, VR_DEVICE, VR_OS_VERSION, VR_USER_AGENT),
+            ClientIdentity(VISIONOS_NAME, VISIONOS_ID, VISIONOS_VERSION, VISIONOS_DEVICE, VISIONOS_OS_VERSION, VISIONOS_USER_AGENT),
         )
+
+        /**
+         * Deobfuscates the `n` (throttling) parameter using NewPipe's own transform.
+         * An untouched `n` is served throttled: playback starts and stalls every few seconds.
+         */
+        private fun deobfuscate(videoId: String, url: String): String =
+            runCatching {
+                org.schabi.newpipe.extractor.services.youtube.YoutubeJavaScriptPlayerManager
+                    .getUrlWithThrottlingParameterDeobfuscated(videoId, url)
+            }.onFailure { println("NSig: deobfuscate failed: ${it.message}") }
+                .getOrDefault(url)
     }
 
     /** Audio (and, when asked, muxed) sources for a video, newest client first. */
@@ -123,7 +134,7 @@ class VisionOsStreamsEndpoint(
                     attempt.audioFormats.forEach { format ->
                         add(
                             Streamable.Source.Http(
-                                request = NetworkRequest(url = format.url, headers = mediaHeaders),
+                                request = NetworkRequest(url = deobfuscate(videoId, format.url), headers = mediaHeaders),
                                 type = Streamable.SourceType.Progressive,
                                 quality = format.bitrateKbps,
                                 title = format.mimeType,
@@ -136,7 +147,7 @@ class VisionOsStreamsEndpoint(
                             .forEach { format ->
                                 add(
                                     Streamable.Source.Http(
-                                        request = NetworkRequest(url = format.url, headers = mediaHeaders),
+                                        request = NetworkRequest(url = deobfuscate(videoId, format.url), headers = mediaHeaders),
                                         type = Streamable.SourceType.Progressive,
                                         quality = format.bitrateKbps,
                                         title = format.mimeType,
