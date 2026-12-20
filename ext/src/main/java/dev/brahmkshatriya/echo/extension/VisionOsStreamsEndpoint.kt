@@ -60,6 +60,9 @@ class VisionOsStreamsEndpoint(
         @Volatile
         private var visitorData: String? = null
 
+        /** Resolved CDN URLs, so a probe is paid once per track at most. */
+        private val resolvedCache = java.util.concurrent.ConcurrentHashMap<String, String>()
+
         private val client by lazy {
             OkHttpClient.Builder()
                 .connectTimeout(20, TimeUnit.SECONDS)
@@ -101,23 +104,32 @@ class VisionOsStreamsEndpoint(
             // Resolve redirects here and hand the player the final URL. If the player is left to
             // follow them, every read can land on a fresh redirect and the stream stalls until a
             // seek opens a clean request.
+            // Only pay for a probe when the URL is not already a direct CDN link, and only once
+            // per track — otherwise this costs a round trip on every load.
+            val direct = fixed.substringAfter("://").substringBefore("/").endsWith("googlevideo.com")
             val resolved =
-                runCatching {
-                    val probe =
-                        Request.Builder()
-                            .url(fixed)
-                            .header("Range", "bytes=0-1")
-                            .header("Accept-Encoding", "identity")
-                            .build()
-                    client.newCall(probe).execute().use { response ->
-                        if (response.isSuccessful || response.code == 206) {
-                            response.request.url.toString()
-                        } else {
-                            println("NSig: probe ${response.code} for $videoId")
-                            fixed
+                if (direct) {
+                    fixed
+                } else {
+                    resolvedCache[videoId] ?: runCatching {
+                        val started = System.currentTimeMillis()
+                        val probe =
+                            Request.Builder()
+                                .url(fixed)
+                                .header("Range", "bytes=0-1")
+                                .header("Accept-Encoding", "identity")
+                                .build()
+                        client.newCall(probe).execute().use { response ->
+                            if (response.isSuccessful || response.code == 206) {
+                                println("NSig: probe ok in ${System.currentTimeMillis() - started}ms for $videoId")
+                                response.request.url.toString()
+                            } else {
+                                println("NSig: probe ${response.code} for $videoId")
+                                fixed
+                            }
                         }
-                    }
-                }.getOrDefault(fixed)
+                    }.getOrDefault(fixed).also { resolvedCache[videoId] = it }
+                }
 
             val hadRange = resolved.contains("&range=") || resolved.contains("?range=")
             val withoutRange =
