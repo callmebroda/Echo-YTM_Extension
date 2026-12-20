@@ -40,6 +40,7 @@ class YouTubeAuthManager(
 
     fun storeCredentialsForLazyInit(cookie: String, auth: String, userId: String) {
         pendingCredentials = PendingCredentials(cookie, auth, userId)
+        AuthSession.set(cookie, auth)
         println("Stored credentials for lazy authentication")
     }
 
@@ -51,6 +52,7 @@ class YouTubeAuthManager(
 
         authState = YoutubeiAuthenticationState(api, authHeaders, userId.ifEmpty { null })
         api.userAuthState = authState
+        AuthSession.set(cookie, auth)
 
         ensureVisitorId().getOrNull()
 
@@ -61,6 +63,7 @@ class YouTubeAuthManager(
         authState = null
         pendingCredentials = null
         api.userAuthState = null
+        AuthSession.clear()
         println("Logged out and cleared credentials")
     }
 
