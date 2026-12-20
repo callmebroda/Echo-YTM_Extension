@@ -86,12 +86,25 @@ class VisionOsStreamsEndpoint(
          * Deobfuscates the `n` (throttling) parameter using NewPipe's own transform.
          * An untouched `n` is served throttled: playback starts and stalls every few seconds.
          */
-        private fun deobfuscate(videoId: String, url: String): String =
-            runCatching {
-                org.schabi.newpipe.extractor.services.youtube.YoutubeJavaScriptPlayerManager
-                    .getUrlWithThrottlingParameterDeobfuscated(videoId, url)
-            }.onFailure { println("NSig: deobfuscate failed: ${it.message}") }
-                .getOrDefault(url)
+        private fun deobfuscate(videoId: String, url: String): String {
+            val fixed =
+                runCatching {
+                    org.schabi.newpipe.extractor.services.youtube.YoutubeJavaScriptPlayerManager
+                        .getUrlWithThrottlingParameterDeobfuscated(videoId, url)
+                }.onFailure { println("NSig: deobfuscate failed: ${it.message}") }
+                    .getOrDefault(url)
+
+            // A `range` parameter caps the response to a slice of the file. The player then has to
+            // re-request every few seconds, which is the "plays 10s, restarts" loop — and seeking
+            // works because that issues a fresh request. Dropping it lets the CDN serve the whole
+            // stream.
+            val hadRange = fixed.contains("&range=") || fixed.contains("?range=")
+            val withoutRange =
+                fixed
+                    .replace(Regex("[&?]range=[^&]*"), "")
+            if (hadRange) println("NSig: dropped range cap for $videoId")
+            return withoutRange
+        }
     }
 
     /** Audio (and, when asked, muxed) sources for a video, newest client first. */
