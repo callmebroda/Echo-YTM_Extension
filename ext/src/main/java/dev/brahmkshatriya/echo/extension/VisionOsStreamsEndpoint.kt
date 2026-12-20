@@ -138,6 +138,10 @@ class VisionOsStreamsEndpoint(
                     put("User-Agent", identity.userAgent)
                     put("Origin", "https://music.youtube.com")
                     put("Referer", "https://music.youtube.com/")
+                    // Byte-range streaming needs an identity response; a compressed body makes the
+                    // offsets meaningless and the player stalls until a seek issues a new request.
+                    put("Accept-Encoding", "identity")
+                    put("Connection", "keep-alive")
                     authCookie?.invoke()?.takeIf { it.isNotBlank() }?.let { put("Cookie", it) }
                     authHeader?.invoke()?.takeIf { it.isNotBlank() }?.let { put("Authorization", it) }
                 }
