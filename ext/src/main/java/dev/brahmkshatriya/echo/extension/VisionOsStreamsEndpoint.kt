@@ -53,6 +53,9 @@ class VisionOsStreamsEndpoint {
 
         private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
+        @Volatile
+        private var visitorData: String? = null
+
         private val client by lazy {
             OkHttpClient.Builder()
                 .connectTimeout(20, TimeUnit.SECONDS)
@@ -150,6 +153,27 @@ class VisionOsStreamsEndpoint {
         val muxedFormats: List<Format>,
     )
 
+    /**
+     * YouTube answers LOGIN_REQUIRED ("confirm you're not a bot") when the player call carries no
+     * visitor identity. NewPipe and Metrolist both send one; this fetches it from the Music home
+     * page and reuses it.
+     */
+    private fun visitorId(): String? {
+        visitorData?.let { return it }
+        val request =
+            Request.Builder()
+                .url("https://music.youtube.com/")
+                .header("User-Agent", VISIONOS_USER_AGENT)
+                .header("Accept-Language", "en-US,en;q=0.9")
+                .build()
+        val body = runCatching { client.newCall(request).execute().use { it.body?.string().orEmpty() } }
+            .getOrDefault("")
+        val found = Regex("\"VISITOR_DATA\":\"([^\"]+)\"").find(body)?.groupValues?.get(1)
+            ?: Regex("\"visitorData\":\"([^\"]+)\"").find(body)?.groupValues?.get(1)
+        if (!found.isNullOrBlank()) visitorData = found
+        return found
+    }
+
     private fun player(
         videoId: String,
         identity: ClientIdentity,
@@ -164,6 +188,7 @@ class VisionOsStreamsEndpoint {
               "osVersion":"${identity.osVersion}",
               "hl":"en","gl":"US",
               "userAgent":"${identity.userAgent}"
+              ${visitorId()?.let { ",\"visitorData\":\"$it\"" } ?: ""}
             }},"videoId":"$videoId","contentCheckOk":true,"racyCheckOk":true}
             """.trimIndent()
 
@@ -175,6 +200,7 @@ class VisionOsStreamsEndpoint {
                 .header("User-Agent", identity.userAgent)
                 .header("X-Youtube-Client-Name", identity.id)
                 .header("X-Youtube-Client-Version", identity.version)
+                .apply { visitorId()?.let { header("X-Goog-Visitor-Id", it) } }
                 .header("Origin", "https://music.youtube.com")
                 .header("Referer", "https://music.youtube.com/")
                 .build()
