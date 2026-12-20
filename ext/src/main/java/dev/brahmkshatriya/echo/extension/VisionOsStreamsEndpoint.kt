@@ -105,12 +105,23 @@ class VisionOsStreamsEndpoint(
                 continue
             }
 
+            // The media URL is bound to the client that requested it. Without the same
+            // User-Agent (and session, when signed in) the CDN answers 403.
+            val mediaHeaders =
+                buildMap {
+                    put("User-Agent", identity.userAgent)
+                    put("Origin", "https://music.youtube.com")
+                    put("Referer", "https://music.youtube.com/")
+                    authCookie?.invoke()?.takeIf { it.isNotBlank() }?.let { put("Cookie", it) }
+                    authHeader?.invoke()?.takeIf { it.isNotBlank() }?.let { put("Authorization", it) }
+                }
+
             val sources =
                 buildList {
                     attempt.audioFormats.forEach { format ->
                         add(
                             Streamable.Source.Http(
-                                request = NetworkRequest(url = format.url),
+                                request = NetworkRequest(url = format.url, headers = mediaHeaders),
                                 type = Streamable.SourceType.Progressive,
                                 quality = format.bitrateKbps,
                                 title = format.mimeType,
@@ -123,7 +134,7 @@ class VisionOsStreamsEndpoint(
                             .forEach { format ->
                                 add(
                                     Streamable.Source.Http(
-                                        request = NetworkRequest(url = format.url),
+                                        request = NetworkRequest(url = format.url, headers = mediaHeaders),
                                         type = Streamable.SourceType.Progressive,
                                         quality = format.bitrateKbps,
                                         title = format.mimeType,
