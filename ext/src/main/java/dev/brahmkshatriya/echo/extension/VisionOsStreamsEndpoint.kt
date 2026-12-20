@@ -91,6 +91,8 @@ class VisionOsStreamsEndpoint(
     ): Result<Streamable.Media.Server> = withContext(Dispatchers.IO) {
         val reasons = mutableListOf<String>()
 
+        println("VisionOs DIAG attestation: " + diagAttestation())
+
         for (identity in identities) {
             val attempt =
                 runCatching { player(videoId, identity) }
@@ -209,6 +211,30 @@ class VisionOsStreamsEndpoint(
         if (!found.isNullOrBlank()) visitorData = found
         return found
     }
+
+    /** Reports whether the attestation endpoint hands us a BotGuard challenge. */
+    fun diagAttestation(): String =
+        runCatching {
+            val visitor = visitorId()
+            val body =
+                """{"context":{"client":{"clientName":"WEB_REMIX","clientVersion":"1.20260805.01.00","hl":"en","gl":"US"${visitor?.let { ",\"visitorData\":\"$it\"" } ?: ""}}}},"engagementType":"ENGAGEMENT_TYPE_UNBOUND"}"""
+            val request =
+                Request.Builder()
+                    .url("https://www.youtube.com/youtubei/v1/att/get?prettyPrint=false")
+                    .post(body.toRequestBody("application/json".toMediaType()))
+                    .header("Content-Type", "application/json")
+                    .header("User-Agent", VISIONOS_USER_AGENT)
+                    .apply { visitor?.let { header("X-Goog-Visitor-Id", it) } }
+                    .header("Origin", "https://www.youtube.com")
+                    .build()
+            client.newCall(request).execute().use { response ->
+                val text = response.body?.string().orEmpty()
+                val root = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull()
+                val challenge = root?.get("bgChallenge") as? JsonObject
+                "att http=${response.code} bytes=${text.length} bgChallenge=${challenge != null} " +
+                    "interpreter=${challenge?.get("interpreterJavascript") != null} keys=${root?.keys?.take(6)}"
+            }
+        }.getOrElse { "att failed: ${it.message}" }
 
     private fun player(
         videoId: String,
