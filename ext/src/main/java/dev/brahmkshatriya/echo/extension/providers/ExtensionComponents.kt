@@ -72,7 +72,10 @@ class ExtensionComponents(
     }
 
     val streamResolver by lazy {
-        YouTubeStreamResolver(api, settings, videoEndpoint, visitorEndpoint)
+        YouTubeStreamResolver(api, settings, videoEndpoint, visitorEndpoint).also {
+            // Warm the one-time fetches off the playback path.
+            runCatching { kotlinx.coroutines.GlobalScope.launch(kotlinx.coroutines.Dispatchers.IO) { it.warmUp() } }
+        }
     }
 
     val searchService by lazy {

@@ -32,6 +32,11 @@ class YouTubeStreamResolver(
     private val maxVideoQuality: Int
         get() = settings.getString("video_quality")?.toIntOrNull() ?: 480  
 
+    /** Runs the one-time network work early, in the background. */
+    fun warmUp() {
+        runCatching { visionOsEndpoint.warmUp() }
+    }
+
     suspend fun resolveStreamable(videoId: String, preferVideos: Boolean): Streamable.Media {
         println("Loading streamable media for video ID: $videoId")
         

@@ -140,6 +140,16 @@ class VisionOsStreamsEndpoint(
         }
     }
 
+    /**
+     * Fetches the one-time pieces ahead of playback: the visitor id and NewPipe's player script
+     * (used for the n transform). Both are cached, so doing them here moves the cost off the
+     * first track.
+     */
+    fun warmUp() {
+        runCatching { visitorId() }
+        runCatching { org.schabi.newpipe.extractor.services.youtube.YoutubeJavaScriptPlayerManager.getSignatureTimestamp("") }
+    }
+
     /** Audio (and, when asked, muxed) sources for a video, newest client first. */
     suspend fun getSources(
         videoId: String,
@@ -147,8 +157,6 @@ class VisionOsStreamsEndpoint(
         maxVideoHeight: Int? = null,
     ): Result<Streamable.Media.Server> = withContext(Dispatchers.IO) {
         val reasons = mutableListOf<String>()
-
-        println("VisionOs DIAG attestation: " + diagAttestation())
 
         for (identity in identities) {
             val attempt =
