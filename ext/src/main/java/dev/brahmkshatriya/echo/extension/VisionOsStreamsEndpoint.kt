@@ -133,7 +133,7 @@ class VisionOsStreamsEndpoint(
 
             // Report whether the n transform actually changed anything: an unchanged n means the
             // URL is throttled, which is the 3-4s then every-10s pattern.
-            val before = Regex("[?&]n=([^&]+)").find(fixed)?.groupValues?.get(1)
+            val before = Regex("[?&]n=([^&]+)").find(url)?.groupValues?.get(1)
             val after = Regex("[?&]n=([^&]+)").find(fixed)?.groupValues?.get(1)
             println("NSig: n present=${before != null} changed=${before != after} for $videoId")
             return fixed
