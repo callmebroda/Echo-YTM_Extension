@@ -36,6 +36,8 @@ dependencies {
         excludeKotlin()
     }
     implementation(libs.newpipe) { excludeKotlin() }
+    // Signature and n transforms in pure Kotlin — no JS engine, no WebView.
+    implementation("com.github.MetrolistGroup.quackjs:quackjs:0.1.4") { excludeKotlin() }
     implementation(libs.ktor.client.core) { excludeKotlin() }
     implementation(libs.ktor.client.cio) { excludeKotlin() }
     implementation(libs.ktor.client.content.negotiation) { excludeKotlin() }

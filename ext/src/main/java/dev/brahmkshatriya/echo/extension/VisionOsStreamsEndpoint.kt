@@ -123,7 +123,7 @@ class VisionOsStreamsEndpoint(
                     attempt.audioFormats.forEach { format ->
                         add(
                             Streamable.Source.Http(
-                                request = NetworkRequest(url = format.url, headers = mediaHeaders),
+                                request = NetworkRequest(url = NSig.rewrite(videoId, format.url), headers = mediaHeaders),
                                 type = Streamable.SourceType.Progressive,
                                 quality = format.bitrateKbps,
                                 title = format.mimeType,
@@ -136,7 +136,7 @@ class VisionOsStreamsEndpoint(
                             .forEach { format ->
                                 add(
                                     Streamable.Source.Http(
-                                        request = NetworkRequest(url = format.url, headers = mediaHeaders),
+                                        request = NetworkRequest(url = NSig.rewrite(videoId, format.url), headers = mediaHeaders),
                                         type = Streamable.SourceType.Progressive,
                                         quality = format.bitrateKbps,
                                         title = format.mimeType,
