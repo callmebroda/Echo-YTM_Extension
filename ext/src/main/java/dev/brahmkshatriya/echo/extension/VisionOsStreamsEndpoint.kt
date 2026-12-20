@@ -98,9 +98,30 @@ class VisionOsStreamsEndpoint(
             // re-request every few seconds, which is the "plays 10s, restarts" loop — and seeking
             // works because that issues a fresh request. Dropping it lets the CDN serve the whole
             // stream.
-            val hadRange = fixed.contains("&range=") || fixed.contains("?range=")
+            // Resolve redirects here and hand the player the final URL. If the player is left to
+            // follow them, every read can land on a fresh redirect and the stream stalls until a
+            // seek opens a clean request.
+            val resolved =
+                runCatching {
+                    val probe =
+                        Request.Builder()
+                            .url(fixed)
+                            .header("Range", "bytes=0-1")
+                            .header("Accept-Encoding", "identity")
+                            .build()
+                    client.newCall(probe).execute().use { response ->
+                        if (response.isSuccessful || response.code == 206) {
+                            response.request.url.toString()
+                        } else {
+                            println("NSig: probe ${response.code} for $videoId")
+                            fixed
+                        }
+                    }
+                }.getOrDefault(fixed)
+
+            val hadRange = resolved.contains("&range=") || resolved.contains("?range=")
             val withoutRange =
-                fixed
+                resolved
                     .replace(Regex("[&?]range=[^&]*"), "")
             if (hadRange) println("NSig: dropped range cap for $videoId")
             return withoutRange
