@@ -19,6 +19,7 @@ import kotlin.concurrent.thread
 object StreamProxy {
 
     private const val CHUNK = 64 * 1024
+    private val PREFERRED_PORTS = (45321..45329).toList()
 
     private val client by lazy {
         OkHttpClient.Builder()
@@ -30,16 +31,34 @@ object StreamProxy {
     private val paths = ConcurrentHashMap<String, Pair<String, Map<String, String>>>()
     private var server: ServerSocket? = null
 
+    /**
+     * The accept loop must never stop: one failed accept (a client that disconnects while the app
+     * is in the background) used to end it, and every later connection hung with nothing listening.
+     */
+    @Synchronized
     private fun ensureServer(): Int {
-        server?.let { return it.localPort }
-        val socket = ServerSocket(0, 16, java.net.InetAddress.getByName("127.0.0.1"))
+        server?.let { if (!it.isClosed) return it.localPort }
+
+        // A fixed port keeps previously handed-out localhost URLs valid across a restart.
+        val socket =
+            (PREFERRED_PORTS.firstNotNullOfOrNull { port ->
+                runCatching { ServerSocket(port, 50, java.net.InetAddress.getByName("127.0.0.1")) }.getOrNull()
+            }) ?: ServerSocket(0, 50, java.net.InetAddress.getByName("127.0.0.1"))
         server = socket
-        thread(isDaemon = true, name = "stream-proxy") {
-            while (!socket.isClosed) {
-                val accepted = runCatching { socket.accept() }.getOrNull() ?: break
-                thread(isDaemon = true) { runCatching { handle(accepted) } }
+
+        thread(isDaemon = true, name = "stream-proxy-accept") {
+            while (true) {
+                val accepted = runCatching { socket.accept() }
+                if (accepted.isFailure) {
+                    if (socket.isClosed) break
+                    Thread.sleep(50)
+                    continue
+                }
+                val client = accepted.getOrNull() ?: continue
+                thread(isDaemon = true) { runCatching { handle(client) } }
             }
         }
+        println("StreamProxy listening on ${socket.localPort}")
         return socket.localPort
     }
 
@@ -91,6 +110,7 @@ object StreamProxy {
             }
 
             val entry = paths[path] ?: run {
+                println("StreamProxy miss $path")
                 s.getOutputStream().write("HTTP/1.1 404 Not Found\r\n\r\n".toByteArray())
                 return
             }
