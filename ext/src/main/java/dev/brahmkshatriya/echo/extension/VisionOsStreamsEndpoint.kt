@@ -181,7 +181,7 @@ class VisionOsStreamsEndpoint(
 
             val sources =
                 buildList {
-                    attempt.audioFormats.take(3).forEach { format ->
+                    attempt.audioFormats.forEach { format ->
                         add(
                             Streamable.Source.Http(
                                 request = NetworkRequest(url = deobfuscate(videoId, format.url), headers = mediaHeaders),

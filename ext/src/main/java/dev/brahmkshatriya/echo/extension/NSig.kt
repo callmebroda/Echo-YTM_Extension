@@ -69,10 +69,28 @@ object NSig {
             return url
         }
         val decoded = runCatching { URLDecoder.decode(raw, "UTF-8") }.getOrDefault(raw)
-        val out =
+        var out =
             runCatching { prog.transformN(decoded) }
-                .onFailure { println("NSig: transform failed: ${it.message}") }
-                .getOrNull() ?: return url
+                .onFailure { println("NSig: quackjs failed: ${it.message}") }
+                .getOrNull()
+
+        if (out == null || out == decoded) {
+            out =
+                runCatching {
+                    org.schabi.newpipe.extractor.services.youtube.YoutubeJavaScriptPlayerManager
+                        .getUrlWithThrottlingParameterDeobfuscated(videoId, url)
+                        .let { rewritten ->
+                            Regex("[?&]n=([^&]+)").find(rewritten)?.groupValues?.get(1)
+                        }
+                }.onFailure { println("NSig: newpipe failed: ${it.message}") }
+                    .getOrNull()
+            if (out != null) println("NSig: used NewPipe transform for $videoId")
+        }
+
+        if (out == null || out == decoded) {
+            println("NSig: no transform produced for $videoId")
+            return url
+        }
 
         val encoded = URLEncoder.encode(out, "UTF-8")
         cache[raw] = encoded
