@@ -171,6 +171,10 @@ class VisionOsStreamsEndpoint(
                     // offsets meaningless and the player stalls until a seek issues a new request.
                     put("Accept-Encoding", "identity")
                     put("Connection", "keep-alive")
+                    // Ask for the file as a byte range from the start. Without it the first response
+                    // comes back without a usable length, and the player re-opens the stream every
+                    // few seconds — exactly what a seek fixes, because a seek always sends a range.
+                    put("Range", "bytes=0-")
                     authCookie?.invoke()?.takeIf { it.isNotBlank() }?.let { put("Cookie", it) }
                     authHeader?.invoke()?.takeIf { it.isNotBlank() }?.let { put("Authorization", it) }
                 }
