@@ -38,7 +38,7 @@ dependencies {
     implementation(libs.newpipe) { excludeKotlin() }
     // InnerTubeX: the engine MetroFuse-YTM and Metrolist use for guest playback (SABR + client
     // fallback). JVM artifact, so no compileSdk 37 metadata.
-    implementation("com.github.MetrolistGroup.innertubex:innertubex-jvm:v0.14.0") { excludeKotlin() }
+    implementation("com.github.MetrolistGroup:innertubex:v0.14.0") { excludeKotlin() }
     // Signature and n transforms in pure Kotlin — the JVM artifact, so no compileSdk 37 metadata.
     implementation("com.github.MetrolistGroup.quackjs:quackjs-jvm:0.1.4") { excludeKotlin() }
     implementation(libs.ktor.client.core) { excludeKotlin() }
