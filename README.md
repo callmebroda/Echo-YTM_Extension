@@ -1,10 +1,10 @@
 # YouTube Music for Echo — playback fix
 
-A fork of [Eco-Youtube_Music](https://github.com/abhishekkchoudharyy/Eco-Youtube_Music) that fixes
-playback: tracks stream without the ten-second stall and without intermittent 403s.
+A fork of the original Echo YouTube Music extension, fixed so tracks stream without the
+ten-second stall and without intermittent 403s.
 
-Updates for this build come from **this** repository, not upstream, so installing an update cannot
-replace a working build with an untested one.
+Updates for this build come from **this** repository, not upstream, so an update cannot replace a
+working build with an untested one.
 
 ## What was wrong
 
@@ -20,14 +20,14 @@ Two separate faults, both in how the stream URL was fetched:
 
 - **Localhost stream proxy.** The extension serves each source on `127.0.0.1` and fetches the CDN
   itself with a ranged request, so the fast path is used from the first byte. The player never
-  talks to `googlevideo.com` directly. Every resolution tier goes through it.
+  talks to `googlevideo.com` directly, and every resolution tier goes through the proxy.
 - **Client order.** Android VR first, then visionOS — the two clients that still resolve without a
-  token. URLs from both are offered together so a refused one fails over instead of erroring.
+  token. URLs from both are offered together, so a refused one fails over instead of erroring.
 - **visitorData** is sent with the player request, and the signed-in session (cookie and
   authorization) is attached when one exists.
 - **NewPipeExtractor v0.27.2**, up from v0.26.5.
 - **Failure passthrough.** The proxy forwards the CDN's real status, so a refused request reaches
-  the player as a 403 it can fail over from instead of an unparseable body.
+  the player as a 403 it can fail over from, instead of an unparseable body.
 - **One retry, identity encoding, socket timeout** on the proxy, to keep transient failures away
   from playback.
 - **arm64-v8a only**, so the APK stays small.
@@ -40,14 +40,14 @@ from file. Uninstall the previous build first.
 ## Notes
 
 - Audio is served as Opus, the highest-bitrate format YouTube offers for these tracks.
-- The proxy adds no transcoding: it copies bytes between sockets. Cost is one thread and a 64 KB
-  buffer per active stream.
+- The proxy adds no transcoding: it copies bytes between sockets. The cost is one thread and a
+  64 KB buffer per active stream.
 - Not affiliated with YouTube or Echo. Built for personal use.
 
 ## Credits
 
-- [Echo Music](https://github.com/Brahmkshatriya/Echo) and the original
-  [Eco-Youtube_Music](https://github.com/abhishekkchoudharyy/Eco-Youtube_Music) extension.
+- [Echo Music](https://github.com/Brahmkshatriya/Echo) and the
+  [original extension](https://github.com/abhishekkchoudharyy/Eco-Youtube_Music) this fork is based on.
 - [NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor) — extraction and signature work.
 - [quackjs](https://github.com/MetrolistGroup/quackjs) — `n` transforms.
 - [Metrolist](https://github.com/MetrolistGroup/Metrolist) — reference for client selection.
