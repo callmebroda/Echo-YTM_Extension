@@ -114,8 +114,7 @@ object StreamProxy {
                 val out = s.getOutputStream()
                 if (r.code !in 200..299) {
                     println("StreamProxy upstream ${r.code} for $path")
-                    out.write("HTTP/1.1 ${r.code} Upstream
-Content-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
+                    out.write("HTTP/1.1 ${r.code} Upstream\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
                     out.flush()
                     return
                 }
