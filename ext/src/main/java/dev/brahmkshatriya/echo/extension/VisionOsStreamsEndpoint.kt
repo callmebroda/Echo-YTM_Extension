@@ -91,7 +91,9 @@ class VisionOsStreamsEndpoint(
          * An untouched `n` is served throttled: playback starts and stalls every few seconds.
          */
         private fun deobfuscate(videoId: String, url: String): String {
-            val fixed = NSig.rewrite(videoId, url)
+            // A/B: pass the URL through untouched. Every 403 so far has been on the media fetch,
+            // which is where a mangled n would land, so stop rewriting it and see.
+            val fixed = url
 
             // A `range` parameter caps the response to a slice of the file. The player then has to
             // re-request every few seconds, which is the "plays 10s, restarts" loop — and seeking
