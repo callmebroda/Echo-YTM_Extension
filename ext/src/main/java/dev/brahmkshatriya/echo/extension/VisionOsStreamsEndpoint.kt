@@ -146,6 +146,8 @@ class VisionOsStreamsEndpoint(
 
         println("PoToken DIAG " + BotGuard.describeChallenge(BotGuard.visitorData()))
 
+        val allSources = mutableListOf<Streamable.Source.Http>()
+
         for (identity in identities) {
             val attempt =
                 runCatching { player(videoId, identity) }
@@ -250,9 +252,15 @@ class VisionOsStreamsEndpoint(
                     )
                 }
                 println("VisionOs: resolved ${sources.size} sources as ${identity.name}")
-                return@withContext Result.success(Streamable.Media.Server(sources, merged = false))
+                // Keep every client's URLs: a refused one falls through to the next source.
+                allSources += sources
             }
             reasons += "${identity.name}: no usable formats"
+        }
+
+        if (allSources.isNotEmpty()) {
+            println("VisionOs: offering ${allSources.size} sources across clients for $videoId")
+            return@withContext Result.success(Streamable.Media.Server(allSources, merged = false))
         }
 
         Result.failure(Exception("InnerTube (visionOS/Android VR) failed: " + reasons.joinToString("; ")))
