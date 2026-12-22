@@ -43,8 +43,6 @@ dependencies {
         // The KMP metadata drags the desktop JAR in alongside the Android AAR; same classes twice.
         exclude(group = "com.github.MetrolistGroup.innertubex", module = "innertubex-desktop")
     }
-    // Signature and n transforms in pure Kotlin — the JVM artifact, so no compileSdk 37 metadata.
-    implementation("com.github.MetrolistGroup.quackjs:quackjs-jvm:0.1.4") { excludeKotlin() }
     implementation(libs.ktor.client.core) { excludeKotlin() }
     implementation(libs.ktor.client.cio) { excludeKotlin() }
     implementation(libs.ktor.client.content.negotiation) { excludeKotlin() }
