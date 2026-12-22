@@ -21,18 +21,6 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Vendor InnerTubeX
-        run: |
-          mkdir -p ext/libs
-          URL="https://jitpack.io/com/github/MetrolistGroup/innertubex/innertubex-android/v0.14.0/innertubex-android-v0.14.0.aar"
-          for i in 1 2 3 4 5; do
-            if curl -fsSL -o ext/libs/innertubex-android.aar "$URL"; then
-              echo "fetched on attempt $i"; ls -la ext/libs; exit 0
-            fi
-            echo "attempt $i failed, retrying"; sleep 10
-          done
-          echo "could not fetch InnerTubeX"; exit 1
-
       - name: Build (unsigned debug APK)
         run: |
           chmod +x ./gradlew

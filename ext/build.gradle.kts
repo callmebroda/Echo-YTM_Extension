@@ -36,7 +36,6 @@ dependencies {
         excludeKotlin()
     }
     implementation(libs.newpipe) { excludeKotlin() }
-    implementation(":innertubex-android@aar")
     // Signature and n transforms in pure Kotlin (JVM artifact, so no compileSdk 37 metadata).
     implementation("com.github.MetrolistGroup.quackjs:quackjs-jvm:0.1.4") { excludeKotlin() }
     implementation(libs.ktor.client.core) { excludeKotlin() }

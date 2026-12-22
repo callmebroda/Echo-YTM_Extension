@@ -74,10 +74,6 @@ tasks.register("uninstall") {
     }
 }
 
-repositories {
-    // The vendored InnerTubeX AAR lives in ext/libs.
-    flatDir { dirs("../ext/libs") }
-}
 
 android {
     namespace = "dev.brahmkshatriya.echo.extension"
