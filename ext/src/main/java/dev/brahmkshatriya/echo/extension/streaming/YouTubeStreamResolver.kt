@@ -32,7 +32,28 @@ class YouTubeStreamResolver(
     private val maxVideoQuality: Int
         get() = settings.getString("video_quality")?.toIntOrNull() ?: 480  
 
+    private val mediaCache = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, Streamable.Media>>()
+    private val mediaCacheTtlMs = 10 * 60 * 1000L
+
+    private fun cached(videoId: String, preferVideos: Boolean): Streamable.Media? {
+        val key = "$videoId:$preferVideos"
+        val entry = mediaCache[key] ?: return null
+        if (System.currentTimeMillis() - entry.first > mediaCacheTtlMs) {
+            mediaCache.remove(key)
+            return null
+        }
+        println("Resolve cache hit for $videoId")
+        return entry.second
+    }
+
     suspend fun resolveStreamable(videoId: String, preferVideos: Boolean): Streamable.Media {
+        cached(videoId, preferVideos)?.let { return it }
+        return resolveStreamableInternalWithRetry(videoId, preferVideos).also {
+            mediaCache["$videoId:$preferVideos"] = System.currentTimeMillis() to it
+        }
+    }
+
+    private suspend fun resolveStreamableInternalWithRetry(videoId: String, preferVideos: Boolean): Streamable.Media {
         println("Loading streamable media for video ID: $videoId")
         
         return RetryUtils.retryWithBackoff(
