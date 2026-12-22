@@ -43,6 +43,31 @@ object StreamProxy {
         return socket.localPort
     }
 
+    /**
+     * Rewrites a resolved media so every source goes through the proxy. Tiers that hand back
+     * direct googlevideo URLs otherwise skip the fast path and 403 on some tracks.
+     */
+    fun proxyMedia(
+        videoId: String,
+        media: dev.brahmkshatriya.echo.common.models.Streamable.Media,
+    ): dev.brahmkshatriya.echo.common.models.Streamable.Media {
+        val server = media as? dev.brahmkshatriya.echo.common.models.Streamable.Media.Server ?: return media
+        var index = 0
+        val sources =
+            server.sources.map { source ->
+                val http = source as? dev.brahmkshatriya.echo.common.models.Streamable.Source.Http
+                    ?: return@map source
+                val request = http.request
+                if (request.url.startsWith("http://127.0.0.1")) return@map source
+                http.copy(
+                    request = dev.brahmkshatriya.echo.common.models.NetworkRequest(
+                        url = register(videoId, index++, request.url, request.headers),
+                    ),
+                )
+            }
+        return server.copy(sources = sources)
+    }
+
     /** Registers a URL and returns the localhost URL the player should use. */
     fun register(videoId: String, index: Int, url: String, headers: Map<String, String>): String {
         val port = ensureServer()

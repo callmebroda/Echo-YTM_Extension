@@ -75,7 +75,7 @@ class YouTubeStreamResolver(
         val realNewPipeResult = tryRealNewPipeExtractor(videoId, preferVideos)
         if (realNewPipeResult is ExtractionResult.Success) {
             println("Successfully loaded streamable media using RealNewPipe extractor")
-            return realNewPipeResult.media
+            return dev.brahmkshatriya.echo.extension.proxy.StreamProxy.proxyMedia(videoId, realNewPipeResult.media)
         } else if (realNewPipeResult is ExtractionResult.Error) {
             errorReasons.add("RealNewPipe: ${realNewPipeResult.reason}")
         }
@@ -95,7 +95,7 @@ class YouTubeStreamResolver(
         val ytmKtResult = tryYtmKtEndpoint(videoId, preferVideos)
         if (ytmKtResult is ExtractionResult.Success) {
             println("Successfully loaded streamable media using YtmKt library")
-            return ytmKtResult.media
+            return dev.brahmkshatriya.echo.extension.proxy.StreamProxy.proxyMedia(videoId, ytmKtResult.media)
         } else if (ytmKtResult is ExtractionResult.Error) {
             errorReasons.add("YtmKt: ${ytmKtResult.reason}")
         }
@@ -105,7 +105,7 @@ class YouTubeStreamResolver(
         val youtubeMusicResult = tryYouTubeMusicApi(videoId, preferVideos)
         if (youtubeMusicResult is ExtractionResult.Success) {
             println("Successfully loaded streamable media using YouTube Music API")
-            return youtubeMusicResult.media
+            return dev.brahmkshatriya.echo.extension.proxy.StreamProxy.proxyMedia(videoId, youtubeMusicResult.media)
         } else if (youtubeMusicResult is ExtractionResult.Error) {
             errorReasons.add("YouTube Music API: ${youtubeMusicResult.reason}")
         }
