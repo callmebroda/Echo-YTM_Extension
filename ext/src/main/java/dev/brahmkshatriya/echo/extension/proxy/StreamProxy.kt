@@ -78,6 +78,7 @@ object StreamProxy {
 
     private fun handle(socket: Socket) {
         socket.use { s ->
+            s.soTimeout = 20_000
             val input = BufferedInputStream(s.getInputStream())
             val requestLine = readLine(input) ?: return
             val method = requestLine.split(' ').getOrNull(0) ?: "GET"
@@ -102,10 +103,15 @@ object StreamProxy {
                         headers.forEach { (k, v) -> if (!k.equals("Range", true)) header(k, v) }
                         // Always fetch as a range: that is the shape the CDN serves at full speed.
                         header("Range", range ?: "bytes=0-")
+                        header("Accept-Encoding", "identity")
                     }
                     .build()
 
-            val response = runCatching { client.newCall(upstream).execute() }.getOrNull()
+            var response = runCatching { client.newCall(upstream).execute() }.getOrNull()
+            if (response == null || response.code !in 200..299) {
+                response?.close()
+                response = runCatching { client.newCall(upstream).execute() }.getOrNull()
+            }
             if (response == null) {
                 s.getOutputStream().write("HTTP/1.1 502 Bad Gateway\r\n\r\n".toByteArray())
                 return
