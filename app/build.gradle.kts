@@ -81,6 +81,8 @@ android {
         applicationId = "dev.brahmkshatriya.echo.extension.$extId"
         minSdk = 24
         targetSdk = 36
+        // arm64 only: one ABI keeps the APK small and the build quick.
+        ndk { abiFilters += listOf("arm64-v8a") }
 
         manifestPlaceholders.apply {
             put("type", "dev.brahmkshatriya.echo.${extType}")
