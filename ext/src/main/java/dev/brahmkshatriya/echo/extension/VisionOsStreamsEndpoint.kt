@@ -211,22 +211,6 @@ class VisionOsStreamsEndpoint(
                 }
 
             if (sources.isNotEmpty()) {
-                sources.firstOrNull()?.let { first ->
-                    val url = (first.request as? NetworkRequest)?.url
-                    if (url != null) {
-                        Thread {
-                            runCatching {
-                                Request.Builder()
-                                    .url(url)
-                                    .header("User-Agent", identity.userAgent)
-                                    .header("Accept-Encoding", "identity")
-                                    .header("Range", "bytes=0-65535")
-                                    .build()
-                                    .let { req -> client.newCall(req).execute().use { it.body?.bytes() } }
-                            }
-                        }.apply { isDaemon = true }.start()
-                    }
-                }
             }
 
             if (sources.isNotEmpty()) {
@@ -236,16 +220,7 @@ class VisionOsStreamsEndpoint(
                     val hasPot = url.contains("pot=")
                     val hasN = url.contains("&n=") || url.contains("?n=")
                     val host = url.substringAfter("://").substringBefore("/")
-                    val code =
-                        runCatching {
-                            val head =
-                                Request.Builder()
-                                    .url(url)
-                                    .header("User-Agent", identity.userAgent)
-                                    .header("Range", "bytes=0-1023")
-                                    .build()
-                            client.newCall(head).execute().use { it.code }
-                        }.getOrDefault(-1)
+                    val code = "n/a" 
                     println(
                         "VisionOs DIAG client=${identity.name} host=$host pot=$hasPot nSig=$hasN " +
                             "mime=${probe.mimeType} kbps=${probe.bitrateKbps} fetch=$code",
