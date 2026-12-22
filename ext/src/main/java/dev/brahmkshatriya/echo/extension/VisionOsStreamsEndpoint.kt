@@ -91,12 +91,7 @@ class VisionOsStreamsEndpoint(
          * An untouched `n` is served throttled: playback starts and stalls every few seconds.
          */
         private fun deobfuscate(videoId: String, url: String): String {
-            val fixed =
-                runCatching {
-                    org.schabi.newpipe.extractor.services.youtube.YoutubeJavaScriptPlayerManager
-                        .getUrlWithThrottlingParameterDeobfuscated(videoId, url)
-                }.onFailure { println("NSig: deobfuscate failed: ${it.message}") }
-                    .getOrDefault(url)
+            val fixed = NSig.rewrite(videoId, url)
 
             // A `range` parameter caps the response to a slice of the file. The player then has to
             // re-request every few seconds, which is the "plays 10s, restarts" loop — and seeking
