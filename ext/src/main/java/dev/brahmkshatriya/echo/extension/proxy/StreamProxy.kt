@@ -112,6 +112,13 @@ object StreamProxy {
             }
             response.use { r ->
                 val out = s.getOutputStream()
+                if (r.code !in 200..299) {
+                    println("StreamProxy upstream ${r.code} for $path")
+                    out.write("HTTP/1.1 ${r.code} Upstream
+Content-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
+                    out.flush()
+                    return
+                }
                 val head =
                     buildString {
                         append("HTTP/1.1 ${if (r.code == 206) "206 Partial Content" else "200 OK"}\r\n")
