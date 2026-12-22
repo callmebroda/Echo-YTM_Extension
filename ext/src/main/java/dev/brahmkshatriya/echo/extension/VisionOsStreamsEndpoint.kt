@@ -14,6 +14,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
+import dev.brahmkshatriya.echo.extension.poToken.BotGuard
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.util.concurrent.TimeUnit
@@ -147,6 +148,8 @@ class VisionOsStreamsEndpoint(
         maxVideoHeight: Int? = null,
     ): Result<Streamable.Media.Server> = withContext(Dispatchers.IO) {
         val reasons = mutableListOf<String>()
+
+        println("PoToken DIAG " + BotGuard.describeChallenge(BotGuard.visitorData()))
 
         for (identity in identities) {
             val attempt =

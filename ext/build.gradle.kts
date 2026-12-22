@@ -36,6 +36,8 @@ dependencies {
         excludeKotlin()
     }
     implementation(libs.newpipe) { excludeKotlin() }
+    // JS engine for the BotGuard challenge — the token is what stops the 403 and the throttling.
+    implementation("org.mozilla:rhino:1.7.15") { excludeKotlin() }
     implementation(libs.ktor.client.core) { excludeKotlin() }
     implementation(libs.ktor.client.cio) { excludeKotlin() }
     implementation(libs.ktor.client.content.negotiation) { excludeKotlin() }
