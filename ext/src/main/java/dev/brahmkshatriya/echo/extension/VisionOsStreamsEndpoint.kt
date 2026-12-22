@@ -374,7 +374,11 @@ class VisionOsStreamsEndpoint(
             PlayerResult(
                 playabilityStatus = status?.get("status")?.jsonPrimitive?.contentOrNull,
                 reason = status?.get("reason")?.jsonPrimitive?.contentOrNull,
-                audioFormats = formats.first.sortedByDescending { it.bitrateKbps },
+                audioFormats =
+                    formats.first.sortedWith(
+                        compareByDescending<Format> { if (it.mimeType.contains("mp4")) 1 else 0 }
+                            .thenByDescending { it.bitrateKbps },
+                    ),
                 muxedFormats = formats.second.sortedByDescending { it.height },
             )
         }
