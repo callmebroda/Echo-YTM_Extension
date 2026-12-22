@@ -10,6 +10,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.MediaType.Companion.toMediaType
@@ -90,10 +91,15 @@ class VisionOsStreamsEndpoint(
          * Deobfuscates the `n` (throttling) parameter using NewPipe's own transform.
          * An untouched `n` is served throttled: playback starts and stalls every few seconds.
          */
-        private fun deobfuscate(videoId: String, url: String): String {
+        private fun deobfuscate(videoId: String, url: String, contentLength: Long = 0L): String {
             // A/B: pass the URL through untouched. Every 403 so far has been on the media fetch,
             // which is where a mangled n would land, so stop rewriting it and see.
-            val fixed = url
+            val fixed =
+                if (contentLength > 0 && !url.contains("range=")) {
+                    "$url&range=0-${contentLength - 1}"
+                } else {
+                    url
+                }
 
             // A `range` parameter caps the response to a slice of the file. The player then has to
             // re-request every few seconds, which is the "plays 10s, restarts" loop — and seeking
@@ -186,7 +192,7 @@ class VisionOsStreamsEndpoint(
                     attempt.audioFormats.forEach { format ->
                         add(
                             Streamable.Source.Http(
-                                request = NetworkRequest(url = deobfuscate(videoId, format.url), headers = mediaHeaders),
+                                request = NetworkRequest(url = deobfuscate(videoId, format.url, format.contentLength), headers = mediaHeaders),
                                 type = Streamable.SourceType.Progressive,
                                 quality = format.bitrateKbps,
                                 title = format.mimeType,
@@ -200,7 +206,7 @@ class VisionOsStreamsEndpoint(
                             .forEach { format ->
                                 add(
                                     Streamable.Source.Http(
-                                        request = NetworkRequest(url = deobfuscate(videoId, format.url), headers = mediaHeaders),
+                                        request = NetworkRequest(url = deobfuscate(videoId, format.url, format.contentLength), headers = mediaHeaders),
                                         type = Streamable.SourceType.Progressive,
                                         quality = format.bitrateKbps,
                                         title = format.mimeType,
@@ -246,6 +252,7 @@ class VisionOsStreamsEndpoint(
         val mimeType: String,
         val bitrateKbps: Int,
         val height: Int,
+        val contentLength: Long = 0L,
     )
 
     private data class PlayerResult(
@@ -366,6 +373,7 @@ class VisionOsStreamsEndpoint(
             val mime = obj["mimeType"]?.jsonPrimitive?.contentOrNull.orEmpty()
             val bitrate = obj["bitrate"]?.jsonPrimitive?.intOrNull ?: 0
             val height = obj["height"]?.jsonPrimitive?.intOrNull ?: 0
-            Format(url = url, mimeType = mime, bitrateKbps = bitrate / 1000, height = height)
+            val length = obj["contentLength"]?.jsonPrimitive?.longOrNull ?: 0L
+            Format(url = url, mimeType = mime, bitrateKbps = bitrate / 1000, height = height, contentLength = length)
         }
 }
