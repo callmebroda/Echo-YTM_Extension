@@ -55,6 +55,7 @@ object StreamProxy {
         socket.use { s ->
             val input = BufferedInputStream(s.getInputStream())
             val requestLine = readLine(input) ?: return
+            val method = requestLine.split(' ').getOrNull(0) ?: "GET"
             val path = requestLine.split(' ').getOrNull(1) ?: return
             var range: String? = null
             while (true) {
@@ -95,8 +96,10 @@ object StreamProxy {
                         append("Accept-Ranges: bytes\r\n")
                         append("Connection: close\r\n\r\n")
                     }
+                println("StreamProxy $method $path range=${range ?: "none"} upstream=${r.code}")
                 out.write(head.toByteArray())
                 out.flush()
+                if (method.equals("HEAD", ignoreCase = true)) return
                 val body = r.body ?: return
                 val source = body.byteStream()
                 val buffer = ByteArray(CHUNK)
