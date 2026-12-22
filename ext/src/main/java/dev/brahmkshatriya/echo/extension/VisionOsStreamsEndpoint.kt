@@ -182,14 +182,19 @@ class VisionOsStreamsEndpoint(
                     authHeader?.invoke()?.takeIf { it.isNotBlank() }?.let { put("Authorization", it) }
                 }
 
+            var index = 0
             val sources =
                 buildList {
                     attempt.audioFormats.forEach { format ->
                         add(
                             Streamable.Source.Http(
                                 request = NetworkRequest(
-                                    url = deobfuscate(videoId, format.url, format.contentLength),
-                                    headers = mediaHeaders + ("Range" to format.rangeHeader()),
+                                    url = dev.brahmkshatriya.echo.extension.proxy.StreamProxy.register(
+                                        videoId,
+                                        index++,
+                                        deobfuscate(videoId, format.url, format.contentLength),
+                                        mediaHeaders,
+                                    ),
                                 ),
                                 type = Streamable.SourceType.Progressive,
                                 quality = format.bitrateKbps,
@@ -205,8 +210,12 @@ class VisionOsStreamsEndpoint(
                                 add(
                                     Streamable.Source.Http(
                                         request = NetworkRequest(
-                                    url = deobfuscate(videoId, format.url, format.contentLength),
-                                    headers = mediaHeaders + ("Range" to format.rangeHeader()),
+                                    url = dev.brahmkshatriya.echo.extension.proxy.StreamProxy.register(
+                                        videoId,
+                                        index++,
+                                        deobfuscate(videoId, format.url, format.contentLength),
+                                        mediaHeaders,
+                                    ),
                                 ),
                                         type = Streamable.SourceType.Progressive,
                                         quality = format.bitrateKbps,

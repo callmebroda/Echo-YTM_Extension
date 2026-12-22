@@ -1,0 +1,122 @@
+package dev.brahmkshatriya.echo.extension.proxy
+
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.io.BufferedInputStream
+import java.net.ServerSocket
+import java.net.Socket
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
+
+/**
+ * Serves a remote stream on localhost.
+ *
+ * The CDN throttles the request shape ExoPlayer produces (~40 Kbps) but serves a plain ranged
+ * fetch at full speed. Routing playback through this proxy means the player talks to 127.0.0.1
+ * and the proxy makes the ranged requests, so the fast path is used from the first byte.
+ */
+object StreamProxy {
+
+    private const val CHUNK = 64 * 1024
+
+    private val client by lazy {
+        OkHttpClient.Builder()
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .build()
+    }
+
+    private val paths = ConcurrentHashMap<String, Pair<String, Map<String, String>>>()
+    private var server: ServerSocket? = null
+
+    private fun ensureServer(): Int {
+        server?.let { return it.localPort }
+        val socket = ServerSocket(0, 16, java.net.InetAddress.getByName("127.0.0.1"))
+        server = socket
+        thread(isDaemon = true, name = "stream-proxy") {
+            while (!socket.isClosed) {
+                val accepted = runCatching { socket.accept() }.getOrNull() ?: break
+                thread(isDaemon = true) { runCatching { handle(accepted) } }
+            }
+        }
+        return socket.localPort
+    }
+
+    /** Registers a URL and returns the localhost URL the player should use. */
+    fun register(videoId: String, index: Int, url: String, headers: Map<String, String>): String {
+        val port = ensureServer()
+        val key = "/$videoId/$index"
+        paths[key] = url to headers
+        return "http://127.0.0.1:$port$key"
+    }
+
+    private fun handle(socket: Socket) {
+        socket.use { s ->
+            val input = BufferedInputStream(s.getInputStream())
+            val requestLine = readLine(input) ?: return
+            val path = requestLine.split(' ').getOrNull(1) ?: return
+            var range: String? = null
+            while (true) {
+                val line = readLine(input) ?: break
+                if (line.isEmpty()) break
+                if (line.startsWith("Range:", ignoreCase = true)) range = line.substringAfter(':').trim()
+            }
+
+            val entry = paths[path] ?: run {
+                s.getOutputStream().write("HTTP/1.1 404 Not Found\r\n\r\n".toByteArray())
+                return
+            }
+            val (url, headers) = entry
+
+            val upstream =
+                Request.Builder()
+                    .url(url)
+                    .apply {
+                        headers.forEach { (k, v) -> if (!k.equals("Range", true)) header(k, v) }
+                        // Always fetch as a range: that is the shape the CDN serves at full speed.
+                        header("Range", range ?: "bytes=0-")
+                    }
+                    .build()
+
+            val response = runCatching { client.newCall(upstream).execute() }.getOrNull()
+            if (response == null) {
+                s.getOutputStream().write("HTTP/1.1 502 Bad Gateway\r\n\r\n".toByteArray())
+                return
+            }
+            response.use { r ->
+                val out = s.getOutputStream()
+                val head =
+                    buildString {
+                        append("HTTP/1.1 ${if (r.code == 206) "206 Partial Content" else "200 OK"}\r\n")
+                        r.header("Content-Type")?.let { append("Content-Type: $it\r\n") }
+                        r.header("Content-Length")?.let { append("Content-Length: $it\r\n") }
+                        r.header("Content-Range")?.let { append("Content-Range: $it\r\n") }
+                        append("Accept-Ranges: bytes\r\n")
+                        append("Connection: close\r\n\r\n")
+                    }
+                out.write(head.toByteArray())
+                out.flush()
+                val body = r.body ?: return
+                val source = body.byteStream()
+                val buffer = ByteArray(CHUNK)
+                while (true) {
+                    val read = source.read(buffer)
+                    if (read <= 0) break
+                    out.write(buffer, 0, read)
+                }
+                out.flush()
+            }
+        }
+    }
+
+    private fun readLine(input: BufferedInputStream): String? {
+        val sb = StringBuilder()
+        while (true) {
+            val c = input.read()
+            if (c == -1) return if (sb.isEmpty()) null else sb.toString()
+            if (c == '\n'.code) return sb.toString().trimEnd('\r')
+            sb.append(c.toChar())
+        }
+    }
+}
